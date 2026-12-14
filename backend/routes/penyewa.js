@@ -9,7 +9,7 @@ const { uploadBufferToCloudinary } = require("../cloudinary");
 
 const router = express.Router();
 
-// ---------- Upload ke Cloudinary via MemoryStorage (anti EROFS Vercel) ----------
+// ---------- Upload ke Cloudinary via MemoryStorage ----------
 const EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf" };
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -56,7 +56,6 @@ router.post("/penyewa/onboarding", auth, requireRole("PENCARI"), (req, res, next
     if (!Number.isInteger(jumlah) || jumlah < 1 || jumlah > 3) fail(400, "Jumlah orang dalam kamar 1 sampai 3");
     if (!Number.isInteger(durasi) || durasi < 1 || durasi > 1000) fail(400, "Lama menetap tidak valid");
 
-    // Unggah keempat berkas ke Cloudinary secara paralel sebelum transaksi DB
     const uploadOne = (fileObj, folder) =>
       uploadBufferToCloudinary(
         fileObj.buffer,
@@ -105,16 +104,24 @@ router.post("/penyewa/onboarding", auth, requireRole("PENCARI"), (req, res, next
                                jenis_kelamin, foto_ktp, foto_diri) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [k.id, req.user.id, nama, nik, ttl, asal, wa, email, jk, urlKtp, urlDiri]);
 
-      // Sinkronkan jumlah penghuni -> karakter pada SVG pintu kamar
       await c.query("DELETE FROM kamar_penghuni WHERE kamar_id = $1", [pm.kamar_id]);
       for (let i = 0; i < jumlah; i++)
         await c.query("INSERT INTO kamar_penghuni (kamar_id, gender, usia) VALUES ($1,$2,'dewasa')", [pm.kamar_id, jk]);
 
-      // Tagihan pertama = pembayaran awal (bukti bayar sudah diunggah)
       const totalAwal = satuan === "BULAN" ? harga : harga * durasi;
       await c.query(
         `INSERT INTO data_tagihan (kontrak_id, periode, biaya_sewa, jatuh_tempo, status_pembayaran, tanggal_bayar)
-         VALUES ($1, date_trunc('month', $2::date)::date, $3, $2::date, 'LUNAS', CURRENT_DATE)`, [k.id, k.tanggal_mulai, totalAwal]);  await c.query("UPDATE peminat SET status = 'SELESAI', updated_at = NOW() WHERE id = $1", [pm.id]); await c.query("UPDATE users SET role = 'PENYEWA' WHERE id = $1", [req.user.id]); await c.query( "INSERT INTO notifikasi (user_id, kontrak_id, jenis, judul, pesan) VALUES ($1,$2,'PENGHUNI_BARU',$3,$4)", [pm.pemilik_id, k.id, "Penghuni baru", `${nama} resmi menempati kamar di ${pm.nama_kos}.`]); return k; }); await logAction(req.user.id, "ONBOARDING_SELESAI", `kontrak #${out.id}`, req);
+         VALUES ($1, date_trunc('month', $2::date)::date, $3, $2::date, 'LUNAS', CURRENT_DATE)`,
+        [k.id, k.tanggal_mulai, totalAwal]);
+
+      await c.query("UPDATE peminat SET status = 'SELESAI', updated_at = NOW() WHERE id = $1", [pm.id]);
+      await c.query("UPDATE users SET role = 'PENYEWA' WHERE id = $1", [req.user.id]);
+      await c.query(
+        "INSERT INTO notifikasi (user_id, kontrak_id, jenis, judul, pesan) VALUES ($1,$2,'PENGHUNI_BARU',$3,$4)",
+        [pm.pemilik_id, k.id, "Penghuni baru", `${nama} resmi menempati kamar di ${pm.nama_kos}.`]);
+      return k;
+    });
+    await logAction(req.user.id, "ONBOARDING_SELESAI", `kontrak #${out.id}`, req);
     res.status(201).json({ message: "Selamat datang di dashboard penyewa!", kontrak_id: out.id });
   })
 );
@@ -143,4 +150,39 @@ router.get("/penyewa/dashboard", auth, requireRole("PENYEWA"), wrap(async (req, 
     pool.query(
       `SELECT id_tagihan, periode, biaya_sewa, jenis_listrik, kwh_awal, kwh_akhir, tarif_kwh, biaya_listrik,
               biaya_tambahan, total_tagihan, jatuh_tempo, status_pembayaran, tanggal_bayar
-       FROM v_data_tagihan
+       FROM v_data_tagihan WHERE kontrak_id = $1 ORDER BY periode DESC`, [kontrak.id]),
+    pool.query(
+      `SELECT id, nama_penghuni, nik, tempat_tanggal_lahir, asal, no_wa, email,
+              foto_ktp IS NOT NULL AS ada_ktp, foto_diri IS NOT NULL AS ada_diri
+       FROM penghuni WHERE kontrak_id = $1`, [kontrak.id]),
+  ]);
+  res.json({ kontrak, occupants: occ.rows, tagihan: tagihan.rows, penghuni: penghuni.rows[0] || null });
+}));
+
+// ---------- Berkas (hanya penyewa terkait, pemilik kos, atau admin) ----------
+router.get("/files/:jenis/:id/:field", auth, wrap(async (req, res) => {
+  const { jenis, id, field } = req.params;
+  let sql;
+  if (jenis === "kontrak" && ["bukti_chat", "bukti_bayar"].includes(field))
+    sql = `SELECT c.${field} AS f, c.penyewa_id, k.pemilik_id FROM kontrak c JOIN kos k ON k.id = c.kos_id WHERE c.id = $1`;
+  else if (jenis === "penghuni" && ["foto_ktp", "foto_diri"].includes(field))
+    sql = `SELECT p.${field} AS f, c.penyewa_id, k.pemilik_id FROM penghuni p JOIN kontrak c ON c.id = p.kontrak_id JOIN kos k ON k.id = c.kos_id WHERE p.id = $1`;
+  else fail(404, "Berkas tidak ditemukan");
+
+  const row = (await pool.query(sql, [id])).rows[0];
+  if (!row || !row.f) fail(404, "Berkas tidak ditemukan");
+  const u = req.user;
+  if (!(u.role === "ADMIN" || u.id === row.penyewa_id || u.id === row.pemilik_id)) fail(403, "Tidak berhak mengakses berkas ini");
+
+  if (/^https?:\/\//i.test(row.f)) {
+    res.set("Cache-Control", "private, max-age=0");
+    return res.redirect(row.f);
+  }
+
+  const abs = path.resolve(UPLOAD_DIR, row.f);
+  if (!abs.startsWith(UPLOAD_DIR)) fail(400, "Path tidak valid");
+  res.set("Cache-Control", "private, max-age=0");
+  res.sendFile(abs);
+}));
+
+module.exports = router;
