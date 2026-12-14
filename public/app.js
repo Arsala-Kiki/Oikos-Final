@@ -191,7 +191,7 @@ function renderBanners() {
 async function loadCaptcha(form) {
   try {
     const d = await api("/auth/captcha");
-    form.dataset.captchaId = d.id;
+    form.dataset.captchaId = d.captcha_id || d.id;
     $(".captcha-img", form).src = d.image;
     $('[name="captcha_text"]', form).value = "";
   } catch (e) { formMsg(form, "Gagal memuat CAPTCHA: " + e.message); }
