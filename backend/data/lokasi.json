@@ -1,0 +1,241 @@
+{
+ "Sumatera": {
+  "Aceh": [
+   "Banda Aceh",
+   "Lhokseumawe",
+   "Langsa",
+   "Sabang",
+   "Meulaboh"
+  ],
+  "Sumatera Utara": [
+   "Medan",
+   "Binjai",
+   "Pematangsiantar",
+   "Tebing Tinggi",
+   "Padangsidimpuan",
+   "Deli Serdang"
+  ],
+  "Sumatera Barat": [
+   "Padang",
+   "Bukittinggi",
+   "Payakumbuh",
+   "Solok",
+   "Padang Panjang"
+  ],
+  "Riau": [
+   "Pekanbaru",
+   "Dumai",
+   "Kampar",
+   "Siak"
+  ],
+  "Kepulauan Riau": [
+   "Batam",
+   "Tanjungpinang",
+   "Bintan"
+  ],
+  "Jambi": [
+   "Jambi",
+   "Sungai Penuh",
+   "Muaro Jambi"
+  ],
+  "Sumatera Selatan": [
+   "Palembang",
+   "Prabumulih",
+   "Lubuklinggau",
+   "Pagar Alam"
+  ],
+  "Kepulauan Bangka Belitung": [
+   "Pangkalpinang",
+   "Belitung",
+   "Bangka"
+  ],
+  "Bengkulu": [
+   "Bengkulu",
+   "Curup",
+   "Rejang Lebong"
+  ],
+  "Lampung": [
+   "Bandar Lampung",
+   "Metro",
+   "Pesawaran",
+   "Lampung Selatan"
+  ]
+ },
+ "Jawa": {
+  "DKI Jakarta": [
+   "Jakarta Pusat",
+   "Jakarta Selatan",
+   "Jakarta Barat",
+   "Jakarta Timur",
+   "Jakarta Utara"
+  ],
+  "Jawa Barat": [
+   "Bandung",
+   "Bekasi",
+   "Bogor",
+   "Depok",
+   "Cimahi",
+   "Cirebon",
+   "Sukabumi",
+   "Tasikmalaya",
+   "Jatinangor"
+  ],
+  "Banten": [
+   "Tangerang",
+   "Tangerang Selatan",
+   "Serang",
+   "Cilegon"
+  ],
+  "Jawa Tengah": [
+   "Semarang",
+   "Surakarta (Solo)",
+   "Salatiga",
+   "Magelang",
+   "Pekalongan",
+   "Tegal",
+   "Purwokerto"
+  ],
+  "DI Yogyakarta": [
+   "Yogyakarta",
+   "Sleman",
+   "Bantul",
+   "Gunungkidul"
+  ],
+  "Jawa Timur": [
+   "Surabaya",
+   "Sidoarjo",
+   "Gresik",
+   "Malang",
+   "Batu",
+   "Kediri",
+   "Jember",
+   "Mojokerto",
+   "Pasuruan",
+   "Probolinggo",
+   "Madiun",
+   "Blitar",
+   "Banyuwangi",
+   "Lamongan"
+  ]
+ },
+ "Kalimantan": {
+  "Kalimantan Barat": [
+   "Pontianak",
+   "Singkawang",
+   "Sintang"
+  ],
+  "Kalimantan Tengah": [
+   "Palangka Raya",
+   "Sampit",
+   "Pangkalan Bun"
+  ],
+  "Kalimantan Selatan": [
+   "Banjarmasin",
+   "Banjarbaru",
+   "Martapura"
+  ],
+  "Kalimantan Timur": [
+   "Samarinda",
+   "Balikpapan",
+   "Bontang",
+   "Kutai Kartanegara"
+  ],
+  "Kalimantan Utara": [
+   "Tarakan",
+   "Tanjung Selor",
+   "Nunukan"
+  ]
+ },
+ "Sulawesi": {
+  "Sulawesi Utara": [
+   "Manado",
+   "Bitung",
+   "Tomohon"
+  ],
+  "Gorontalo": [
+   "Gorontalo",
+   "Limboto"
+  ],
+  "Sulawesi Tengah": [
+   "Palu",
+   "Poso",
+   "Luwuk"
+  ],
+  "Sulawesi Barat": [
+   "Mamuju",
+   "Majene",
+   "Polewali"
+  ],
+  "Sulawesi Selatan": [
+   "Makassar",
+   "Parepare",
+   "Palopo",
+   "Gowa",
+   "Maros"
+  ],
+  "Sulawesi Tenggara": [
+   "Kendari",
+   "Baubau",
+   "Kolaka"
+  ]
+ },
+ "Bali & Nusa Tenggara": {
+  "Bali": [
+   "Denpasar",
+   "Badung",
+   "Gianyar",
+   "Tabanan",
+   "Buleleng",
+   "Jimbaran"
+  ],
+  "Nusa Tenggara Barat": [
+   "Mataram",
+   "Bima",
+   "Sumbawa Besar",
+   "Lombok Barat"
+  ],
+  "Nusa Tenggara Timur": [
+   "Kupang",
+   "Ende",
+   "Maumere",
+   "Labuan Bajo"
+  ]
+ },
+ "Maluku": {
+  "Maluku": [
+   "Ambon",
+   "Tual",
+   "Masohi"
+  ],
+  "Maluku Utara": [
+   "Ternate",
+   "Tidore",
+   "Sofifi"
+  ]
+ },
+ "Papua": {
+  "Papua": [
+   "Jayapura",
+   "Sentani",
+   "Biak"
+  ],
+  "Papua Barat": [
+   "Manokwari",
+   "Fakfak"
+  ],
+  "Papua Barat Daya": [
+   "Sorong",
+   "Raja Ampat"
+  ],
+  "Papua Selatan": [
+   "Merauke"
+  ],
+  "Papua Tengah": [
+   "Nabire",
+   "Timika"
+  ],
+  "Papua Pegunungan": [
+   "Wamena"
+  ]
+ }
+}

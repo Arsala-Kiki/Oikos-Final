@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oikos – Sistem Manajemen Kos</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#landing" class="brand" data-go="landing">
+        <img src="oikos_mark.png" alt="Logo Oikos" class="brand-logo" />
+        <span class="brand-name">Oikos</span>
+      </a>
+
+      <!-- Diisi oleh JS sesuai peran pengguna -->
+      <nav class="role-tabs" id="mainNav" aria-label="Navigasi utama">
+        <button type="button" class="role-tab" data-go="landing">Beranda</button>
+        <button type="button" class="role-tab" data-go="pencari">Cari Kos</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <!-- Tombol Masuk: membuka halaman Login -->
+        <button type="button" class="btn btn-primary btn-sm" id="btnMasuk" data-go="login">Masuk</button>
+
+        <div class="user-area" id="userArea" hidden>
+          <button type="button" class="bell" id="bellBtn" aria-label="Notifikasi">🔔<span class="bell-badge" id="bellBadge" hidden>0</span></button>
+          <div class="notif-panel" id="notifPanel" hidden></div>
+          <span class="user-label" id="userLabel"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnLogout">Keluar</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. LANDING VIEW -->
+    <section class="view" data-view="landing">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1>Rumah kedua yang <em>tertata</em>, dari satu dashboard.</h1>
+          <p class="muted">
+            Oikos (Yunani: <em>rumah</em>) membantu pencari kos menemukan hunian, penyewa
+            memantau tagihan, dan pemilik mengelola kamar serta laporan Excel multi-sheet.
+          </p>
+          <div class="hero-cta">
+            <button type="button" class="btn btn-primary" data-go="pencari">Cari kos</button>
+            <button type="button" class="btn btn-ghost" data-go="dashboard">Kelola kos saya</button>
+          </div>
+        </div>
+        <div class="hero-card" id="heroGallery"><img src="oikos_full.png" alt="Logo Oikos" class="hero-img" /></div>
+      </div>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Kategori hunian</h2>
+          <span class="muted">Pilih sesuai kebutuhan</span>
+        </div>
+        <div class="categories" id="categories"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Kamar terbaru</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-go="pencari">Lihat semua</button>
+        </div>
+        <div class="grid-cards" id="latestListings"></div>
+      </section>
+    </section>
+
+    <!-- 2. PENCARI: DIREKTORI KOS -->
+    <section class="view" data-view="pencari" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Cari kamar kos</h2>
+          <p class="muted" id="resultCount">0 kamar ditemukan</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="fReset">Reset filter</button>
+      </div>
+
+      <div class="finder-layout">
+        <aside class="filter-panel">
+          <div class="field">
+            <label for="fPulau">Pulau</label>
+            <select id="fPulau"><option value="">Semua pulau</option></select>
+          </div>
+          <div class="field">
+            <label for="fProv">Provinsi</label>
+            <select id="fProv" disabled><option value="">Pilih pulau dulu</option></select>
+          </div>
+          <div class="field">
+            <label for="fKota">Kota / Kabupaten</label>
+            <select id="fKota" disabled><option value="">Pilih provinsi dulu</option></select>
+          </div>
+          <div class="field">
+            <label for="fJenis">Tipe hunian</label>
+            <select id="fJenis">
+              <option value="">Semua tipe</option>
+              <option value="Putra">Putra</option>
+              <option value="Putri">Putri</option>
+              <option value="Campur">Campur</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fMin">Harga minimum (Rp)</label>
+            <input type="number" id="fMin" value="0" min="0" step="50000" />
+          </div>
+          <div class="field">
+            <label for="fMax">Harga maksimum (Rp)</label>
+            <input type="number" id="fMax" value="3000000" min="0" step="50000" />
+            <input type="range" id="fRange" min="300000" max="5000000" step="50000" value="3000000" />
+          </div>
+          <div class="field">
+            <label>Fasilitas kamar</label>
+            <div class="chips" id="fFasKamar"></div>
+          </div>
+          <div class="field">
+            <label>Fasilitas umum kos</label>
+            <div class="chips" id="fFasKos"></div>
+          </div>
+        </aside>
+
+        <div class="grid-cards" id="finderResults"></div>
+      </div>
+    </section>
+
+    <!-- 3. LOGIN -->
+    <section class="view" data-view="login" hidden>
+      <div class="auth-wrap">
+        <form class="form-card" id="loginForm" novalidate>
+          <h2>Masuk ke Oikos</h2>
+          <p class="muted">Gunakan email dan password akun Anda.</p>
+          <div class="field"><label for="lEmail">Email</label><input type="email" id="lEmail" name="email" autocomplete="email" required /></div>
+          <div class="field">
+  <label for="lPass">Password</label>
+  <div class="pass-wrap">
+    <input type="password" id="lPass" name="password" autocomplete="current-password" required />
+    <button type="button" class="pass-toggle" data-pw-toggle="lPass" aria-label="Tampilkan password" aria-pressed="false">👁</button>
+  </div>
+</div>
+          <p class="form-error" hidden></p>
+          <div class="form-actions"><button type="submit" class="btn btn-primary">Masuk</button></div>
+          <p class="form-switch muted">Belum punya akun? <button type="button" class="link-btn" data-go="register">Daftar akun baru</button></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- 4. DAFTAR UMUM (Pemilik / Pencari) -->
+    <section class="view" data-view="register" hidden>
+      <div class="auth-wrap">
+        <form class="form-card" id="registerForm" novalidate>
+          <h2>Daftar akun baru</h2>
+          <p class="muted">Pilih peran Anda, lalu verifikasi email dengan kode OTP.</p>
+          <div class="field">
+            <label for="rRole">Daftar sebagai</label>
+            <select id="rRole" name="role" required>
+              <option value="PENCARI">Penyewa Kos (Pencari Kos)</option>
+              <option value="PEMILIK">Pemilik Kos</option>
+            </select>
+          </div>
+          <div class="field"><label for="rNama">Nama lengkap</label><input type="text" id="rNama" name="nama" autocomplete="name" required /></div>
+          <div class="field"><label for="rWa">Nomor WhatsApp aktif</label><input type="tel" id="rWa" name="no_wa" placeholder="081234567890" autocomplete="tel" required /></div>
+          <div class="field"><label for="rEmail">Email aktif</label><input type="email" id="rEmail" name="email" autocomplete="email" required /></div>
+          <div class="field">
+  <label for="rPass">Password</label>
+  <div class="pass-wrap">
+    <input type="password" id="rPass" name="password" autocomplete="new-password" required />
+    <button type="button" class="pass-toggle" data-pw-toggle="rPass" aria-label="Tampilkan password" aria-pressed="false">👁</button>
+  </div>
+  <small>Minimal 8 karakter, kombinasi huruf dan angka.</small>
+</div>
+<div class="field">
+  <label for="rPass2">Konfirmasi password</label>
+  <div class="pass-wrap">
+    <input type="password" id="rPass2" name="konfirmasi_password" autocomplete="new-password" required />
+    <button type="button" class="pass-toggle" data-pw-toggle="rPass2" aria-label="Tampilkan konfirmasi password" aria-pressed="false">👁</button>
+  </div>
+</div>
+          <div class="field">
+            <label>CAPTCHA</label>
+            <div class="captcha-row"><img class="captcha-img" alt="Kode CAPTCHA" /><button type="button" class="btn btn-ghost btn-sm" data-captcha-refresh aria-label="Muat ulang CAPTCHA">Ganti</button></div>
+            <input type="text" name="captcha_text" maxlength="6" autocomplete="off" placeholder="Ketik kode pada gambar" required />
+          </div>
+          <p class="form-error" hidden></p>
+          <div class="form-actions"><button type="submit" class="btn btn-primary">Daftar &amp; kirim OTP</button></div>
+          <p class="form-switch muted">Sudah punya akun? <button type="button" class="link-btn" data-go="login">Masuk</button></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- 5. VERIFIKASI OTP -->
+    <section class="view" data-view="otp" hidden>
+      <div class="auth-wrap">
+        <form class="form-card" id="otpForm" novalidate>
+          <h2>Verifikasi email</h2>
+          <p class="muted">Kami mengirim kode 6 digit ke <b id="otpEmail"></b>.</p>
+          <div class="field"><label for="otpKode">Kode OTP</label><input type="text" id="otpKode" name="kode" class="otp-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required /></div>
+          <div class="otp-meta"><span id="otpExpire"></span><button type="button" class="link-btn" id="otpResend">Kirim ulang OTP</button></div>
+          <p class="form-error" hidden></p>
+          <div class="form-actions"><button type="submit" class="btn btn-primary">Verifikasi</button></div>
+          <p class="form-switch muted"><button type="button" class="link-btn" data-go="login">Kembali ke halaman masuk</button></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- 6. DAFTAR ADMIN (URL tersembunyi: /admin-register atau /#admin-register) -->
+    <section class="view" data-view="admin-register" hidden>
+      <div class="auth-wrap">
+        <form class="form-card" id="adminForm" novalidate>
+          <span class="badge-admin">Khusus Admin</span>
+          <h2>Pendaftaran Admin Oikos</h2>
+          <p class="muted">Halaman ini membutuhkan kode rahasia admin.</p>
+          <div class="field"><label for="aNama">Nama lengkap</label><input type="text" id="aNama" name="nama" required /></div>
+          <div class="field"><label for="aWa">Nomor WhatsApp aktif</label><input type="tel" id="aWa" name="no_wa" placeholder="081234567890" required /></div>
+          <div class="field"><label for="aEmail">Email aktif</label><input type="email" id="aEmail" name="email" required /></div>
+         <div class="field">
+  <label for="aPass">Password</label>
+  <div class="pass-wrap">
+    <input type="password" id="aPass" name="password" autocomplete="new-password" required />
+    <button type="button" class="pass-toggle" data-pw-toggle="aPass" aria-label="Tampilkan password" aria-pressed="false">👁</button>
+  </div>
+</div>
+<div class="field">
+  <label for="aPass2">Konfirmasi password</label>
+  <div class="pass-wrap">
+    <input type="password" id="aPass2" name="konfirmasi_password" autocomplete="new-password" required />
+    <button type="button" class="pass-toggle" data-pw-toggle="aPass2" aria-label="Tampilkan konfirmasi password" aria-pressed="false">👁</button>
+  </div>
+</div>
+<div class="field">
+  <label for="aKode">Kode Rahasia Admin</label>
+  <div class="pass-wrap">
+    <input type="password" id="aKode" name="kode_admin" autocomplete="off" required />
+    <button type="button" class="pass-toggle" data-pw-toggle="aKode" aria-label="Tampilkan kode rahasia admin" aria-pressed="false">👁</button>
+  </div>
+</div>
+          <div class="field">
+            <label>CAPTCHA</label>
+            <div class="captcha-row"><img class="captcha-img" alt="Kode CAPTCHA" /><button type="button" class="btn btn-ghost btn-sm" data-captcha-refresh aria-label="Muat ulang CAPTCHA">Ganti</button></div>
+            <input type="text" name="captcha_text" maxlength="6" autocomplete="off" placeholder="Ketik kode pada gambar" required />
+          </div>
+          <p class="form-error" hidden></p>
+          <div class="form-actions"><button type="submit" class="btn btn-navy">Daftar Admin &amp; kirim OTP</button></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 7. DASHBOARD PENCARI KOS -->
+    <section class="view" data-view="dash-pencari" hidden>
+      <div class="section-head"><div><h2>Dashboard Pencari Kos</h2><p class="muted">Pantau pengajuan sewa Anda dan temukan kamar yang cocok</p></div></div>
+      <div class="banner-slot"></div>
+      <div id="dashPencari"></div>
+    </section>
+
+    <!-- 8. DASHBOARD PENYEWA KOS -->
+    <section class="view" data-view="dash-penyewa" hidden>
+      <div class="section-head"><div><h2>Dashboard Penyewa Kos</h2><p class="muted">Kamar, masa kontrak, tagihan, dan dokumen Anda</p></div></div>
+      <div class="banner-slot"></div>
+      <div id="dashPenyewa"></div>
+    </section>
+
+    <!-- 9. DASHBOARD PEMILIK -->
+    <section class="view" data-view="dash-pemilik" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Dashboard Pemilik</h2>
+          <p class="muted" id="ownerSub">Denah kamar per lantai, peminat, tagihan & listrik, properti, ekspor laporan Excel per kos</p>
+        </div>
+        <div id="kosPicker"></div>
+      </div>
+      <div class="banner-slot"></div>
+      <div id="ownerAlerts"></div>
+
+      <nav class="subtabs" id="ownerTabs" aria-label="Menu pemilik">
+        <button type="button" class="subtab active" data-otab="kamar">Kamar &amp; Penghuni</button>
+        <button type="button" class="subtab" data-otab="peminat">Peminat <span class="count" id="peminatCount" hidden>0</span></button>
+        <button type="button" class="subtab" data-otab="tagihan">Tagihan &amp; Listrik</button>
+        <button type="button" class="subtab" data-otab="pengaturan">Pengaturan Kos</button>
+        <button type="button" class="subtab" data-otab="properti">Tambahkan Properti</button>
+        <button type="button" class="subtab" data-otab="export">Pratinjau &amp; Export</button>
+        <button type="button" class="subtab" data-otab="langganan">Langganan Oikos</button>
+      </nav>
+
+      <!-- Panel: Kamar & Penghuni (denah per lantai) -->
+      <div data-opanel="kamar">
+        <div class="stats" id="stats"></div>
+        <div class="card-panel section">
+          <div class="grid-toolbar">
+            <div class="inline-controls">
+              <label for="gCols">Kolom per lantai:</label>
+              <select id="gCols"><option>1</option><option>2</option><option>3</option></select>
+              <span class="muted" id="floorInfo"></span>
+            </div>
+          </div>
+          <div class="floor-tabs subtabs" id="floorTabs"></div>
+          <div class="owner-grid-layout">
+            <div id="roomGrid" class="room-grid"></div>
+            <aside id="roomEditor" class="room-editor"></aside>
+          </div>
+        </div>
+        <div class="card-panel section">
+          <div class="section-head"><div><h3>Penghuni aktif</h3><p class="muted">Lama menetap dihitung dengan <code>AGE(CURRENT_DATE, tanggal_mulai)</code> di PostgreSQL</p></div></div>
+          <div class="table-wrap" id="penghuniList"></div>
+        </div>
+      </div>
+
+      <!-- Panel: Peminat -->
+      <div data-opanel="peminat" hidden>
+        <div class="card-panel"><div class="section-head"><div><h3>Daftar peminat</h3><p class="muted">Calon penghuni yang menekan tombol “Minat / Ajukan Sewa”</p></div></div><div class="table-wrap" id="ownerPeminat"></div></div>
+      </div>
+
+      <!-- Panel: Tagihan & listrik -->
+      <div data-opanel="tagihan" hidden>
+        <div class="card-panel">
+          <div class="section-head">
+            <div><h3>Tagihan &amp; listrik</h3><p class="muted">Kamar pascabayar: isi kWh awal &amp; akhir, biaya listrik dihitung otomatis. Kamar token: tanpa tagihan listrik.</p></div>
+            <button type="button" class="btn btn-primary btn-sm" id="genTagihan">Buat tagihan bulan ini</button>
+          </div>
+          <div class="table-wrap" id="ownerTagihan"></div>
+        </div>
+      </div>
+
+      <!-- Panel: Pengaturan Kos -->
+      <div data-opanel="pengaturan" hidden><div id="ownerSettings" class="stack"></div></div>
+
+      <!-- Panel: Tambahkan Properti -->
+      <div data-opanel="properti" hidden><div id="ownerProperti"></div></div>
+
+      <!-- Panel: Pratinjau & Export (per 1 kos) -->
+      <div data-opanel="export" hidden>
+        <div class="card-panel">
+          <div class="section-head">
+            <div>
+              <h3>Pratinjau & Ekspor Data Database</h3>
+              <p class="muted">Laporan untuk satu kos: <b id="exportKosName">-</b>. Ganti kos lewat pilihan di kanan atas.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="exportBtn">
+              <span id="btnText">Export Excel (.xlsx)</span>
+            </button>
+          </div>
+
+          <div class="sheet-tabs" id="sheetTabs">
+            <button type="button" class="btn btn-ghost btn-sm sheet-btn" data-sheet="kamar">Data Kamar</button>
+            <button type="button" class="btn btn-ghost btn-sm sheet-btn" data-sheet="penghuni">Data Penghuni</button>
+            <button type="button" class="btn btn-ghost btn-sm sheet-btn" data-sheet="tagihan">Tagihan & Listrik</button>
+            <button type="button" class="btn btn-ghost btn-sm sheet-btn" data-sheet="keuangan">Rekap Keuangan</button>
+          </div>
+
+          <p class="status-text" id="statusText"></p>
+
+          <div class="sheet-preview" id="sheetPreview" hidden>
+            <div class="preview-head">
+              <div>
+                <h4 id="previewTitle">Pratinjau Data</h4>
+                <p class="muted" id="previewMeta"></p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="closePreview">Tutup</button>
+            </div>
+            <div class="table-wrap" id="previewTableWrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Langganan -->
+      <div data-opanel="langganan" hidden><div id="ownerSub2"></div></div>
+    </section>
+
+    <!-- 10. DASHBOARD ADMIN -->
+    <section class="view" data-view="dash-admin" hidden>
+      <div class="section-head"><div><h2>Dashboard Admin</h2><p class="muted">Pengawas sistem: pantau kos & kamar, kirim pesan/teguran, nonaktifkan atau aktifkan kembali, serta log sistem</p></div></div>
+      <div class="stats" id="adminStats"></div>
+      <nav class="subtabs section" id="adminTabs">
+        <button type="button" class="subtab active" data-atab="kos">Kos &amp; Kamar</button>
+        <button type="button" class="subtab" data-atab="peminat">Peminat belum direspon</button>
+        <button type="button" class="subtab" data-atab="pesan">Pesan terkirim</button>
+        <button type="button" class="subtab" data-atab="users">Pengguna</button>
+        <button type="button" class="subtab" data-atab="langganan">Transaksi QRIS</button>
+        <button type="button" class="subtab" data-atab="log">Log Sistem</button>
+      </nav>
+      <div class="card-panel"><div class="table-wrap" id="adminTable"></div></div>
+    </section>
+  </main>
+
+  <div id="modalRoot"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+  <script src="owner.js"></script>
+  <script src="admin.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

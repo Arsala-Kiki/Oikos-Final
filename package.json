@@ -1,0 +1,26 @@
+{
+  "name": "oikos",
+  "version": "1.0.0",
+  "description": "Oikos - Sistem Manajemen & Direktori Kos (Express + PostgreSQL)",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "db:init": "node backend/scripts/init-db.js --seed",
+    "db:schema": "node backend/scripts/init-db.js",
+    "db:dummy-foto": "node backend/scripts/init-db.js --dummy-foto",
+    "db:reset": "node backend/scripts/init-db.js --reset --seed"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^6.9.14",
+    "pg": "^8.12.0"
+  }
+}
