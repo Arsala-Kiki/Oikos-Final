@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "backend/server.js": {
+      "includeFiles": "public/**"
+    }
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/backend/server.js" }
   ]
