@@ -1,10 +1,9 @@
 const express = require("express");
 const path = require("path");
-const fs = require("fs");
 const pool = require("../db");
 const { tx } = require("../db");
 const { auth, requireRole } = require("../middleware/auth");
-const { wrap, fail, logAction, removeFiles, UPLOAD_DIR } = require("../utils");
+const { wrap, fail, logAction, UPLOAD_DIR } = require("../utils");
 const { uploadFields, mediaUrl, docRel, deleteMediaUrl } = require("../upload");
 const LOKASI = require("../data/lokasi.json");
 
@@ -93,44 +92,40 @@ router.get("/owner/properti", auth, requireRole("PEMILIK"), wrap(async (req, res
 
 router.post("/owner/properti", auth, requireRole("PEMILIK"), upload, wrap(async (req, res) => {
   const files = req.files || {};
-  try {
-    const t = parseKosText(req.body);
-    for (const [field, cfg] of Object.entries(PHOTO_FIELDS))
-      if (cfg.req && !(files[field] && files[field].length >= cfg.req)) fail(400, `Foto ${cfg.label} wajib diunggah`);
-    const oldUrls = [];
-    const kos = await tx(async (c) => {
-      const k = (await c.query(
-        `INSERT INTO kos (pemilik_id, nama, lokasi, pulau, provinsi, kota, jenis, alamat, deskripsi, peraturan, fasilitas_umum)
-         VALUES ($1,$2,$3,$4,$5,$3,$6,$7,$8,$9,$10) RETURNING *`,
-        [req.user.id, t.nama, t.kota, t.pulau, t.provinsi, t.jenis, t.alamat, t.deskripsi, t.peraturan, t.fasilitas_umum])).rows[0];
-      await savePhotos(c, k.id, files, oldUrls);
-      await saveDocs(c, k.id, files, req.body);
-      return k;
-    });
-    await logAction(req.user.id, "BUAT_PROPERTI", t.nama, req);
-    res.status(201).json(kos);
-  } catch (err) { removeFiles(files); throw err; }
+  const t = parseKosText(req.body);
+  for (const [field, cfg] of Object.entries(PHOTO_FIELDS))
+    if (cfg.req && !(files[field] && files[field].length >= cfg.req)) fail(400, `Foto ${cfg.label} wajib diunggah`);
+  const oldUrls = [];
+  const kos = await tx(async (c) => {
+    const k = (await c.query(
+      `INSERT INTO kos (pemilik_id, nama, lokasi, pulau, provinsi, kota, jenis, alamat, deskripsi, peraturan, fasilitas_umum)
+       VALUES ($1,$2,$3,$4,$5,$3,$6,$7,$8,$9,$10) RETURNING *`,
+      [req.user.id, t.nama, t.kota, t.pulau, t.provinsi, t.jenis, t.alamat, t.deskripsi, t.peraturan, t.fasilitas_umum])).rows[0];
+    await savePhotos(c, k.id, files, oldUrls);
+    await saveDocs(c, k.id, files, req.body);
+    return k;
+  });
+  await logAction(req.user.id, "BUAT_PROPERTI", t.nama, req);
+  res.status(201).json(kos);
 }));
 
 router.put("/owner/properti/:id", auth, requireRole("PEMILIK"), upload, wrap(async (req, res) => {
   const files = req.files || {};
-  try {
-    const cur = await ownKosRow(req.user.id, req.params.id);
-    const t = parseKosText(req.body);
-    const oldUrls = [];
-    const kos = await tx(async (c) => {
-      const k = (await c.query(
-        `UPDATE kos SET nama=$2, lokasi=$3, kota=$3, pulau=$4, provinsi=$5, jenis=$6, alamat=$7, deskripsi=$8, peraturan=$9, fasilitas_umum=$10
-         WHERE id=$1 RETURNING *`,
-        [cur.id, t.nama, t.kota, t.pulau, t.provinsi, t.jenis, t.alamat, t.deskripsi, t.peraturan, t.fasilitas_umum])).rows[0];
-      await savePhotos(c, k.id, files, oldUrls);
-      await saveDocs(c, k.id, files, req.body);
-      return k;
-    });
-    oldUrls.forEach(deleteMediaUrl);
-    await logAction(req.user.id, "UBAH_PROPERTI", `kos #${kos.id}`, req);
-    res.json(kos);
-  } catch (err) { removeFiles(files); throw err; }
+  const cur = await ownKosRow(req.user.id, req.params.id);
+  const t = parseKosText(req.body);
+  const oldUrls = [];
+  const kos = await tx(async (c) => {
+    const k = (await c.query(
+      `UPDATE kos SET nama=$2, lokasi=$3, kota=$3, pulau=$4, provinsi=$5, jenis=$6, alamat=$7, deskripsi=$8, peraturan=$9, fasilitas_umum=$10
+       WHERE id=$1 RETURNING *`,
+      [cur.id, t.nama, t.kota, t.pulau, t.provinsi, t.jenis, t.alamat, t.deskripsi, t.peraturan, t.fasilitas_umum])).rows[0];
+    await savePhotos(c, k.id, files, oldUrls);
+    await saveDocs(c, k.id, files, req.body);
+    return k;
+  });
+  oldUrls.forEach(deleteMediaUrl);
+  await logAction(req.user.id, "UBAH_PROPERTI", `kos #${kos.id}`, req);
+  res.json(kos);
 }));
 
 router.delete("/owner/properti/:id/dokumen/:docId", auth, requireRole("PEMILIK"), wrap(async (req, res) => {
@@ -138,7 +133,7 @@ router.delete("/owner/properti/:id/dokumen/:docId", auth, requireRole("PEMILIK")
     `DELETE FROM kos_dokumen d USING kos k WHERE d.id = $2 AND d.kos_id = $1 AND k.id = d.kos_id AND k.pemilik_id = $3 RETURNING d.path`,
     [req.params.id, req.params.docId, req.user.id]);
   if (!r.rowCount) fail(404, "Dokumen tidak ditemukan");
-  fs.unlink(path.resolve(UPLOAD_DIR, r.rows[0].path), () => {});
+  deleteMediaUrl(r.rows[0].path);
   res.json({ ok: true });
 }));
 
@@ -148,6 +143,12 @@ router.get("/dokumen/:id", auth, wrap(async (req, res) => {
     "SELECT d.path, k.pemilik_id FROM kos_dokumen d JOIN kos k ON k.id = d.kos_id WHERE d.id = $1", [req.params.id])).rows[0];
   if (!row) fail(404, "Dokumen tidak ditemukan");
   if (!(req.user.role === "ADMIN" || req.user.id === row.pemilik_id)) fail(403, "Tidak berhak mengakses dokumen ini");
+
+  if (/^https?:\/\//i.test(row.path)) {
+    res.set("Cache-Control", "private, max-age=0");
+    return res.redirect(row.path);
+  }
+
   const abs = path.resolve(UPLOAD_DIR, row.path);
   if (!abs.startsWith(UPLOAD_DIR)) fail(400, "Path tidak valid");
   res.sendFile(abs);
