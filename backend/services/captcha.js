@@ -1,38 +1,62 @@
 const crypto = require("crypto");
 
-const store = new Map(); // id -> { text, exp }
-const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // tanpa 0/O/1/I agar mudah dibaca
+const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const TTL_MS = 5 * 60 * 1000;
+const secret = () => process.env.JWT_SECRET || "oikos-captcha-fallback-secret";
 
-function svgFor(text) {
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  let out = '<svg xmlns="http://www.w3.org/2000/svg" width="150" height="50" viewBox="0 0 150 50"><rect width="150" height="50" rx="8" fill="#F3EFE8"/>';
-  for (let i = 0; i < 6; i++) {
-    out += `<line x1="${rnd(0, 150).toFixed(1)}" y1="${rnd(0, 50).toFixed(1)}" x2="${rnd(0, 150).toFixed(1)}" y2="${rnd(0, 50).toFixed(1)}" stroke="#C4622D" stroke-opacity="0.35" stroke-width="1.4"/>`;
+function signPayload(payload) {
+  const b64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = crypto.createHmac("sha256", secret()).update(b64).digest("base64url");
+  return `${b64}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (typeof token !== "string" || !token.includes(".")) return null;
+  const [b64, sig] = token.split(".");
+  const expected = crypto.createHmac("sha256", secret()).update(b64).digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    return JSON.parse(Buffer.from(b64, "base64url").toString("utf8"));
+  } catch {
+    return null;
   }
-  [...text].forEach((ch, i) => {
-    const x = 18 + i * 25;
-    const y = rnd(31, 38).toFixed(1);
-    out += `<text x="${x}" y="${y}" font-family="Georgia,serif" font-size="${rnd(24, 30).toFixed(0)}" font-weight="700" fill="#1E3A8A" transform="rotate(${rnd(-18, 18).toFixed(1)} ${x} ${y})">${ch}</text>`;
-  });
-  return out + "</svg>";
+}
+
+function makeSvg(code) {
+  const w = 170, h = 52;
+  const letters = code.split("").map((ch, i) => {
+    const x = 18 + i * 28;
+    const y = 34 + crypto.randomInt(-5, 6);
+    const rot = crypto.randomInt(-18, 19);
+    return `<text x="${x}" y="${y}" font-family="Georgia,serif" font-size="25" font-weight="bold" fill="#1f3a7a" transform="rotate(${rot} ${x} ${y})">${ch}</text>`;
+  }).join("");
+  const lines = Array.from({ length: 3 }, () => {
+    const x1 = crypto.randomInt(0, w), y1 = crypto.randomInt(0, h);
+    const x2 = crypto.randomInt(0, w), y2 = crypto.randomInt(0, h);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#c4622d" stroke-opacity="0.45" stroke-width="1.4"/>`;
+  }).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" rx="8" fill="#fbf7ef"/>${lines}${letters}</svg>`;
 }
 
 function create() {
-  const now = Date.now();
-  for (const [k, v] of store) if (v.exp < now) store.delete(k);
-  let text = "";
-  for (let i = 0; i < 5; i++) text += CHARS[crypto.randomInt(CHARS.length)];
-  const id = crypto.randomUUID();
-  store.set(id, { text, exp: now + 5 * 60 * 1000 });
-  const image = "data:image/svg+xml;base64," + Buffer.from(svgFor(text)).toString("base64");
-  return { id, image };
+  let code = "";
+  for (let i = 0; i < 5; i++) code += CHARS[crypto.randomInt(0, CHARS.length)];
+  const captcha_id = signPayload({ c: code, exp: Date.now() + TTL_MS });
+  const svg = makeSvg(code);
+  return {
+    captcha_id,
+    image: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+    svg,
+  };
 }
 
-// Sekali pakai: setiap percobaan (benar/salah) menghabiskan CAPTCHA tersebut
-function verify(id, input) {
-  const entry = store.get(id);
-  store.delete(id);
-  return Boolean(entry && entry.exp > Date.now() && String(input || "").trim().toUpperCase() === entry.text);
+function verify(captchaId, text) {
+  const data = verifyToken(captchaId);
+  if (!data || Date.now() > data.exp) return false;
+  const given = String(text || "").trim().toUpperCase();
+  return given.length === data.c.length && given === data.c;
 }
 
 module.exports = { create, verify };

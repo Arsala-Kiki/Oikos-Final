@@ -85,7 +85,7 @@ function showOwnerTab(tab) {
 /* ---------- Denah per lantai ---------- */
 function getGridLantai(lt) {
   if (!own.gridPerLantai[lt]) {
-    own.gridPerLantai[lt] = { baris: (own.d && own.d.kos.grid_cols) || 1, kolom: 3 };
+    own.gridPerLantai[lt] = { baris: 15, kolom: (own.d && own.d.kos.grid_cols) || 1 };
   }
   return own.gridPerLantai[lt];
 }
@@ -98,9 +98,10 @@ function renderDenah() {
   if (own.jmlLantai < maxLantaiData) own.jmlLantai = maxLantaiData;
 
   const cfg = getGridLantai(own.lantai);
-  const baris = cfg.baris; // menyamping / horizontal (maks. 15)
-  const kolom = cfg.kolom; // ke bawah / vertikal (maks. 3)
+  const cols = cfg.kolom;
+  const rowsLimit = cfg.baris;
 
+  // Sembunyikan teks keterangan lama & ubah area kontrol atas menjadi input Lantai, Baris, Kolom
   const floorInfo = $("#floorInfo");
   floorInfo.textContent = "";
   const gColsEl = $("#gCols");
@@ -123,24 +124,25 @@ function renderDenah() {
       </div>
       <div>
         <label style="font-size:13px;font-weight:600;display:block;margin-bottom:4px">Baris (Lantai <span id="lblLtBaris">${own.lantai}</span>)</label>
-        <input type="number" id="inpBaris" min="1" max="15" value="${baris}" style="width:80px;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px" />
+        <input type="number" id="inpBaris" min="1" max="15" value="${rowsLimit}" style="width:80px;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px" />
         <div id="errBaris" style="color:#dc2626;font-size:11px;margin-top:3px;display:none"></div>
       </div>
       <div>
         <label style="font-size:13px;font-weight:600;display:block;margin-bottom:4px">Kolom (Lantai <span id="lblLtKolom">${own.lantai}</span>)</label>
-        <input type="number" id="inpKolom" min="1" max="3" value="${kolom}" style="width:80px;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px" />
+        <input type="number" id="inpKolom" min="1" max="3" value="${cols}" style="width:80px;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px" />
         <div id="errKolom" style="color:#dc2626;font-size:11px;margin-top:3px;display:none"></div>
       </div>
     `;
     ctrlWrap.prepend(box);
   } else {
     $("#inpJmlLantai").value = own.jmlLantai;
-    $("#inpBaris").value = baris;
-    $("#inpKolom").value = kolom;
+    $("#inpBaris").value = rowsLimit;
+    $("#inpKolom").value = cols;
     $("#lblLtBaris").textContent = own.lantai;
     $("#lblLtKolom").textContent = own.lantai;
   }
 
+  // Render tab lantai sejumlah own.jmlLantai (1 sampai own.jmlLantai)
   const daftarLantai = Array.from({ length: own.jmlLantai }, (_, i) => i + 1);
   $("#floorTabs").innerHTML = daftarLantai
     .map((l) => `<button type="button" class="subtab ${l === own.lantai ? "active" : ""}" data-lantai="${l}">Lantai ${l}</button>`)
@@ -149,10 +151,10 @@ function renderDenah() {
   const list = kamar
     .filter((k) => k.lantai === own.lantai)
     .sort((a, b) => a.no_kamar - b.no_kamar)
-    .slice(0, baris * kolom);
+    .slice(0, rowsLimit * cols);
 
   const grid = $("#roomGrid");
-  grid.style.gridTemplateColumns = `repeat(${baris}, minmax(0, 1fr))`;
+  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   grid.innerHTML = list.length
     ? list.map((k) =>
         `<button type="button" class="room ${k.occ.length ? "open" : "locked"} ${own.selected === k.id ? "sel" : ""} ${k.is_active ? "" : "inactive"}" data-kid="${k.id}" ` +
@@ -198,7 +200,7 @@ async function saveRoom(room, patch) {
 }
 
 function initOwner() {
-  document.addEventListener("input", (e) => {
+  document.addEventListener("input", async (e) => {
     const id = e.target.id;
     if (!["inpJmlLantai", "inpBaris", "inpKolom"].includes(id)) return;
     const val = Number(e.target.value);
@@ -228,6 +230,7 @@ function initOwner() {
       else if (val < 1 || !val) { err.style.display = "none"; return; }
       else { err.style.display = "none"; cfg.kolom = val; }
       renderDenah();
+      try { await api("/owner/kos/" + own.kosId, { method: "PUT", body: { grid_cols: cfg.kolom } }); } catch { /* diam */ }
     }
   });
 
@@ -535,11 +538,14 @@ async function submitTipe(form, isNew) {
   fd.append(isNew ? "kamar" : "kamar_baru", JSON.stringify(rows));
   ["foto_kamar", "foto_dalam", "foto_depan"].forEach((n) => [...e[n].files].forEach((f) => fd.append(n, f)));
   const btn = $("button[type=submit]", form);
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
   try {
     await api(isNew ? `/owner/kos/${own.kosId}/tipe` : "/owner/tipe/" + form.dataset.id, { method: isNew ? "POST" : "PUT", form: fd });
     await afterOwnerSave(isNew ? "Tipe kamar & kamar berhasil ditambahkan" : "Tipe kamar disimpan");
-  } catch (er) { toast(er.message, "error"); btn.disabled = false; }
+  } catch (er) {
+    toast(er.message, "error");
+    if (btn) btn.disabled = false;
+  }
 }
 FORMS["tipe-new"] = (form) => submitTipe(form, true);
 FORMS["tipe-edit"] = (form) => submitTipe(form, false);
@@ -611,7 +617,7 @@ FORMS["properti"] = async (form) => {
     fd.append("dokumen", file);
   });
   const btn = $("button[type=submit]", form);
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
   try {
     const k = await api(edit ? "/owner/properti/" + form.dataset.id : "/owner/properti", { method: edit ? "PUT" : "POST", form: fd });
     own.editProp = null;
@@ -620,7 +626,10 @@ FORMS["properti"] = async (form) => {
     own.list = await api("/owner/kos");
     own.tab = edit ? "properti" : "pengaturan";
     await loadOwnerKos();
-  } catch (er) { toast(er.message, "error"); btn.disabled = false; }
+  } catch (er) {
+    toast(er.message, "error");
+    if (btn) btn.disabled = false;
+  }
 };
 
 /* ---------- Langganan Oikos (freemium: trial 30 hari -> QRIS Midtrans) ---------- */
@@ -702,7 +711,8 @@ function showQris(d) {
     '<p class="form-ok" id="qrisStatus" hidden></p><div class="actions" style="justify-content:center;margin-top:14px"><button type="button" class="btn btn-primary" id="qrisCheck">Cek Status Pembayaran</button><button type="button" class="btn btn-ghost" id="qrisClose">Tutup</button></div></div>');
   $("#qrisClose").onclick = closeModal;
   $("#qrisCheck").onclick = async (ev) => {
-    ev.currentTarget.disabled = true;
+    const btn = ev.currentTarget;
+    btn.disabled = true;
     try {
       const r = await api("/subscription/status/" + encodeURIComponent(d.order_id));
       if (r.status === "SETTLEMENT") { closeModal(); toast("Pembayaran berhasil! Langganan AKTIF.", "ok"); renderLangganan(); return; }
@@ -710,7 +720,7 @@ function showQris(d) {
       s.hidden = false;
       s.textContent = r.status === "PENDING" ? "Belum ada pembayaran terdeteksi (status: menunggu)." : "Status transaksi: " + r.status;
     } catch (e) { toast(e.message, "error"); }
-    ev.currentTarget.disabled = false;
+    btn.disabled = false;
   };
 }
 
@@ -781,5 +791,3 @@ function initExport() {
     } finally { exportBtn.disabled = false; btnText.textContent = "Export Excel (.xlsx)"; }
   });
 }
-
-
