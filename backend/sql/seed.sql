@@ -10,7 +10,7 @@ INSERT INTO users (id, nama, no_wa, email, password_hash, role, is_verified) VAL
  (2, 'Bu Sari Wulandari',  '081200000002', 'pemilik@oikos.test',   crypt('Oikos1234', gen_salt('bf', 10)), 'PEMILIK', TRUE),
  (3, 'Pak Hendra Saputra', '081200000003', 'pemilik2@oikos.test',  crypt('Oikos1234', gen_salt('bf', 10)), 'PEMILIK', TRUE),
  (4, 'Dina Pratiwi',       '081200000004', 'pencari@oikos.test',   crypt('Oikos1234', gen_salt('bf', 10)), 'PENCARI', TRUE),
- (5, 'Budi Santoso',       '081200000005', 'budi@oikos.test',      crypt('Oikos1234', gen_salt('bf', 10)), 'PENYEWA', TRUE),
+ (5, 'Budi Santoso',       '081200000005', 'budi@oikos.test',      crypt('Oikos1234', gen_salt('bf', 10)), 'PENCARI', TRUE),
  (6, 'Ani Lestari',        '081200000006', 'ani@oikos.test',       crypt('Oikos1234', gen_salt('bf', 10)), 'PENYEWA', TRUE),
  (7, 'Citra Maharani',     '081200000007', 'citra@oikos.test',     crypt('Oikos1234', gen_salt('bf', 10)), 'PENYEWA', TRUE),
  (8, 'Eko Prasetyo',       '081200000008', 'eko@oikos.test',       crypt('Oikos1234', gen_salt('bf', 10)), 'PENYEWA', TRUE);
