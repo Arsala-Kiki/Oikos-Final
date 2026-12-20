@@ -743,30 +743,62 @@ function tableHtml(rows, fmt = formatCellValue) {
 function initExport() {
   const sheetSelect = $("#sheetSelect"), sheetPreview = $("#sheetPreview"), previewTitle = $("#previewTitle");
   const previewMeta = $("#previewMeta"), previewTableWrap = $("#previewTableWrap");
+  const expPreset = $("#expPreset"), expFrom = $("#expFrom"), expTo = $("#expTo");
 
-  sheetSelect.addEventListener("change", async () => {
-    const sheet = sheetSelect.value;
-    if (!sheet) {
-      sheetPreview.hidden = true;
-      return;
+  const toISO = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+  function applyPreset() {
+    const now = new Date();
+    const val = expPreset.value;
+    if (val === "all") { expFrom.value = ""; expTo.value = ""; }
+    else if (val === "2w") {
+      const s = new Date(now); s.setDate(s.getDate() - 14);
+      expFrom.value = toISO(s); expTo.value = toISO(now);
+    } else if (val === "1m") {
+      expFrom.value = toISO(new Date(now.getFullYear(), now.getMonth(), 1));
+      expTo.value = toISO(now);
+    } else if (val === "6m") {
+      const s = new Date(now); s.setMonth(s.getMonth() - 6);
+      expFrom.value = toISO(s); expTo.value = toISO(now);
+    } else if (val === "1y") {
+      expFrom.value = toISO(new Date(now.getFullYear(), 0, 1));
+      expTo.value = toISO(now);
     }
+  }
+
+  function buildExportQuery() {
+    const p = new URLSearchParams({ kos_id: own.kosId });
+    if (expFrom.value) p.set("from", expFrom.value);
+    if (expTo.value) p.set("to", expTo.value);
+    return p.toString();
+  }
+
+  async function loadPreview() {
+    const sheet = sheetSelect.value;
+    if (!sheet) { sheetPreview.hidden = true; return; }
     const label = sheetSelect.options[sheetSelect.selectedIndex].text.trim();
     sheetPreview.hidden = false;
     previewTitle.textContent = label;
     previewMeta.textContent = "Memuat data dari PostgreSQL...";
     previewTableWrap.innerHTML = '<p class="muted">Mengambil data...</p>';
     try {
-      const res = await fetch(`/api/export/preview/${encodeURIComponent(sheet)}?kos_id=${own.kosId}`, { headers: authHeaders() });
+      const res = await fetch(`/api/export/preview/${encodeURIComponent(sheet)}?${buildExportQuery()}`, { headers: authHeaders() });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Gagal memuat data (HTTP " + res.status + ")");
       previewTitle.textContent = data.label || label;
-      previewMeta.textContent = "Kos: " + (data.kos || "-") + " · sumber view: " + data.view + " · " + data.rows.length + " baris data";
+      const rangeInfo = (expFrom.value || expTo.value) ? ` · ${expFrom.value || "awal"} s/d ${expTo.value || "sekarang"}` : " · semua riwayat";
+      previewMeta.textContent = "Kos: " + (data.kos || "-") + rangeInfo + " · sumber view: " + data.view + " · " + data.rows.length + " baris data";
       previewTableWrap.innerHTML = tableHtml(data.rows);
     } catch (err) {
       previewMeta.textContent = "Gagal mengambil data dari database";
       previewTableWrap.innerHTML = '<div class="preview-error">' + escapeHtml(err.message) + "</div>";
     }
-  });
+  }
+
+  sheetSelect.addEventListener("change", loadPreview);
+  expPreset.addEventListener("change", () => { applyPreset(); loadPreview(); });
+  [expFrom, expTo].forEach((el) => el.addEventListener("change", () => { expPreset.value = "custom"; loadPreview(); }));
+
   $("#closePreview").addEventListener("click", () => {
     sheetPreview.hidden = true;
     sheetSelect.value = "";
@@ -779,7 +811,7 @@ function initExport() {
     statusText.className = "status-text";
     statusText.textContent = "Mengambil data dari database dan menyusun 4 sheet...";
     try {
-      const response = await fetch(`/api/export/laporan?kos_id=${own.kosId}`, { headers: authHeaders() });
+      const response = await fetch(`/api/export/laporan?${buildExportQuery()}`, { headers: authHeaders() });
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
         throw new Error(errData.message || "Gagal export (HTTP " + response.status + ")");

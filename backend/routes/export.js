@@ -29,10 +29,72 @@ async function resolveKos(req) {
   return r.rows[0];
 }
 
+// Ambil rentang tanggal dari query ?from=YYYY-MM-DD&to=YYYY-MM-DD
+function parseDateRange(req) {
+  const from = req.query.from ? new Date(req.query.from + "T00:00:00") : null;
+  const to = req.query.to ? new Date(req.query.to + "T23:59:59") : null;
+  return {
+    from: from && !isNaN(from) ? from : null,
+    to: to && !isNaN(to) ? to : null,
+  };
+}
+
+function getRowDate(row, view) {
+  if (view === "v_export_penghuni") return row.tanggal_mulai || row.created_at;
+  if (view === "v_export_tagihan_listrik") return row.periode || row.jatuh_tempo || row.tanggal_bayar;
+  if (view === "v_keuangan_bulanan") return row.periode || row.bulan;
+  return null; // v_export_kamar adalah status kamar saat ini
+}
+
+function toNumber(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+// Urutkan prioritas: 1. Kamar penuh/terisi, 2. Paling lama dihuni, 3. Tipe paling mahal
+function sortRowsByPriority(rows, view) {
+  return [...rows].sort((a, b) => {
+    if (view === "v_export_kamar") {
+      const aPenuh = toNumber(a.jumlah_penghuni) >= toNumber(a.kapasitas_maks) && toNumber(a.kapasitas_maks) > 0 ? 1 : 0;
+      const bPenuh = toNumber(b.jumlah_penghuni) >= toNumber(b.kapasitas_maks) && toNumber(b.kapasitas_maks) > 0 ? 1 : 0;
+      if (bPenuh !== aPenuh) return bPenuh - aPenuh;
+
+      const aIsi = toNumber(a.jumlah_penghuni);
+      const bIsi = toNumber(b.jumlah_penghuni);
+      if (bIsi !== aIsi) return bIsi - aIsi;
+
+      return toNumber(b.harga_sewa_bulanan) - toNumber(a.harga_sewa_bulanan);
+    }
+
+    if (view === "v_export_penghuni") {
+      const aTgl = a.tanggal_mulai ? new Date(a.tanggal_mulai).getTime() : Infinity;
+      const bTgl = b.tanggal_mulai ? new Date(b.tanggal_mulai).getTime() : Infinity;
+      if (aTgl !== bTgl) return aTgl - bTgl;
+      return toNumber(b.harga_sewa_bulanan) - toNumber(a.harga_sewa_bulanan);
+    }
+
+    return 0;
+  });
+}
+
 // Nama view berasal dari daftar putih di atas (bukan input pengguna).
-async function fetchView(view, kosId) {
+async function fetchView(view, kosId, range = {}) {
   const result = await pool.query(`SELECT * FROM ${view} WHERE kos_id = $1`, [kosId]);
-  return result.rows.map(({ pemilik_id, kos_id, ...rest }) => rest);
+  let rows = result.rows.map(({ pemilik_id, kos_id, ...rest }) => rest);
+
+  if (range.from || range.to) {
+    rows = rows.filter((row) => {
+      const raw = getRowDate(row, view);
+      if (!raw) return true;
+      const d = new Date(raw);
+      if (isNaN(d)) return true;
+      if (range.from && d < range.from) return false;
+      if (range.to && d > range.to) return false;
+      return true;
+    });
+  }
+
+  return sortRowsByPriority(rows, view);
 }
 
 router.get("/preview/:sheet", wrap(async (req, res) => {
@@ -43,9 +105,10 @@ router.get("/preview/:sheet", wrap(async (req, res) => {
     return res.status(400).json({ message: "Jenis data/sheet tidak dikenali" });
   }
   const kos = await resolveKos(req);
+  const range = parseDateRange(req);
 
   try {
-    const rows = await fetchView(target.view, kos.id);
+    const rows = await fetchView(target.view, kos.id, range);
     res.json({ sheet: key, label: target.label, view: target.view, kos: kos.nama, rows });
   } catch (err) {
     console.error(`Error saat mengambil preview ${target.view}:`, err);
@@ -55,12 +118,13 @@ router.get("/preview/:sheet", wrap(async (req, res) => {
 
 router.get("/laporan", wrap(async (req, res) => {
   const kos = await resolveKos(req);
+  const range = parseDateRange(req);
   try {
     const [kamar, penghuni, tagihan, keuangan] = await Promise.all([
-      fetchView("v_export_kamar", kos.id),
-      fetchView("v_export_penghuni", kos.id),
-      fetchView("v_export_tagihan_listrik", kos.id),
-      fetchView("v_keuangan_bulanan", kos.id),
+      fetchView("v_export_kamar", kos.id, range),
+      fetchView("v_export_penghuni", kos.id, range),
+      fetchView("v_export_tagihan_listrik", kos.id, range),
+      fetchView("v_keuangan_bulanan", kos.id, range),
     ]);
 
     const workbook = new ExcelJS.Workbook();

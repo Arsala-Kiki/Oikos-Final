@@ -351,6 +351,28 @@
             </select>
           </div>
 
+          <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin: 12px 0;">
+            <div class="field" style="min-width: 180px;">
+              <label for="expPreset">Interval waktu:</label>
+              <select id="expPreset">
+                <option value="all">Semua riwayat</option>
+                <option value="2w">2 minggu terakhir</option>
+                <option value="1m">Bulan ini</option>
+                <option value="6m">6 bulan terakhir</option>
+                <option value="1y">Tahun ini</option>
+                <option value="custom">Pilih sendiri…</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="expFrom">Dari tanggal</label>
+              <input type="date" id="expFrom" />
+            </div>
+            <div class="field">
+              <label for="expTo">Sampai tanggal</label>
+              <input type="date" id="expTo" />
+            </div>
+          </div>
+
           <p class="status-text" id="statusText"></p>
 
           <div class="sheet-preview" id="sheetPreview" hidden>
