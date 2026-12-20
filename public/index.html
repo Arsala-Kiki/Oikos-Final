@@ -340,11 +340,15 @@
             </button>
           </div>
 
-          <div class="sheet-tabs" id="sheetTabs">
-            <button type="button" class="btn btn-ghost btn-sm sheet-btn" data-sheet="kamar">Data Kamar</button>
-            <button type="button" class="btn btn-ghost btn-sm sheet-btn" data-sheet="penghuni">Data Penghuni</button>
-            <button type="button" class="btn btn-ghost btn-sm sheet-btn" data-sheet="tagihan">Tagihan & Listrik</button>
-            <button type="button" class="btn btn-ghost btn-sm sheet-btn" data-sheet="keuangan">Rekap Keuangan</button>
+         <div class="field" style="max-width: 260px; margin: 12px 0;">
+            <label for="sheetSelect">Pilih pratinjau data:</label>
+            <select id="sheetSelect" aria-label="Pilih pratinjau data">
+              <option value="">— Pilih data untuk pratinjau —</option>
+              <option value="kamar">Data Kamar</option>
+              <option value="penghuni">Data Penghuni</option>
+              <option value="tagihan">Tagihan &amp; Listrik</option>
+              <option value="keuangan">Rekap Keuangan</option>
+            </select>
           </div>
 
           <p class="status-text" id="statusText"></p>

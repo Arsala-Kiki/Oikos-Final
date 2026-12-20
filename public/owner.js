@@ -741,22 +741,25 @@ function tableHtml(rows, fmt = formatCellValue) {
 }
 
 function initExport() {
-  const sheetTabs = $("#sheetTabs"), sheetPreview = $("#sheetPreview"), previewTitle = $("#previewTitle");
+  const sheetSelect = $("#sheetSelect"), sheetPreview = $("#sheetPreview"), previewTitle = $("#previewTitle");
   const previewMeta = $("#previewMeta"), previewTableWrap = $("#previewTableWrap");
 
-  sheetTabs.addEventListener("click", async (e) => {
-    const btn = e.target.closest("[data-sheet]");
-    if (!btn) return;
-    $$(".sheet-btn").forEach((b) => b.classList.toggle("active", b === btn));
+  sheetSelect.addEventListener("change", async () => {
+    const sheet = sheetSelect.value;
+    if (!sheet) {
+      sheetPreview.hidden = true;
+      return;
+    }
+    const label = sheetSelect.options[sheetSelect.selectedIndex].text.trim();
     sheetPreview.hidden = false;
-    previewTitle.textContent = btn.textContent.trim();
+    previewTitle.textContent = label;
     previewMeta.textContent = "Memuat data dari PostgreSQL...";
     previewTableWrap.innerHTML = '<p class="muted">Mengambil data...</p>';
     try {
-      const res = await fetch(`/api/export/preview/${encodeURIComponent(btn.dataset.sheet)}?kos_id=${own.kosId}`, { headers: authHeaders() });
+      const res = await fetch(`/api/export/preview/${encodeURIComponent(sheet)}?kos_id=${own.kosId}`, { headers: authHeaders() });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Gagal memuat data (HTTP " + res.status + ")");
-      previewTitle.textContent = data.label || btn.textContent.trim();
+      previewTitle.textContent = data.label || label;
       previewMeta.textContent = "Kos: " + (data.kos || "-") + " · sumber view: " + data.view + " · " + data.rows.length + " baris data";
       previewTableWrap.innerHTML = tableHtml(data.rows);
     } catch (err) {
@@ -764,7 +767,10 @@ function initExport() {
       previewTableWrap.innerHTML = '<div class="preview-error">' + escapeHtml(err.message) + "</div>";
     }
   });
-  $("#closePreview").addEventListener("click", () => { sheetPreview.hidden = true; $$(".sheet-btn").forEach((b) => b.classList.remove("active")); });
+  $("#closePreview").addEventListener("click", () => {
+    sheetPreview.hidden = true;
+    sheetSelect.value = "";
+  });
 
   const exportBtn = $("#exportBtn"), btnText = $("#btnText"), statusText = $("#statusText");
   exportBtn.addEventListener("click", async () => {
