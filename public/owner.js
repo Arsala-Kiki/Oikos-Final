@@ -747,23 +747,21 @@ function initExport() {
 
   const toISO = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-  function applyPreset() {
-    const now = new Date();
+ function applyPreset() {
     const val = expPreset.value;
-    if (val === "all") { expFrom.value = ""; expTo.value = ""; }
-    else if (val === "2w") {
-      const s = new Date(now); s.setDate(s.getDate() - 14);
-      expFrom.value = toISO(s); expTo.value = toISO(now);
-    } else if (val === "1m") {
-      expFrom.value = toISO(new Date(now.getFullYear(), now.getMonth(), 1));
-      expTo.value = toISO(now);
-    } else if (val === "6m") {
-      const s = new Date(now); s.setMonth(s.getMonth() - 6);
-      expFrom.value = toISO(s); expTo.value = toISO(now);
-    } else if (val === "1y") {
-      expFrom.value = toISO(new Date(now.getFullYear(), 0, 1));
-      expTo.value = toISO(now);
+    if (val === "all") {
+      expFrom.value = "";
+      expTo.value = "";
+      return;
     }
+    if (val === "custom") return;
+
+    const year = new Date().getFullYear();
+    const month = Number(val); // 0 = Januari ... 11 = Desember
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    expFrom.value = toISO(firstDay);
+    expTo.value = toISO(lastDay);
   }
 
   function buildExportQuery() {

@@ -351,25 +351,33 @@
             </select>
           </div>
 
-          <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin: 12px 0;">
-            <div class="field" style="min-width: 180px;">
-              <label for="expPreset">Interval waktu:</label>
-              <select id="expPreset">
-                <option value="all">Semua riwayat</option>
-                <option value="2w">2 minggu terakhir</option>
-                <option value="1m">Bulan ini</option>
-                <option value="6m">6 bulan terakhir</option>
-                <option value="1y">Tahun ini</option>
-                <option value="custom">Pilih sendiri…</option>
+<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:start; margin: 12px 0; max-width: 600px;">
+            <div class="field" style="margin:0;">
+              <label for="expPreset" style="display:block; margin-bottom:6px;">Pilih bulan:</label>
+              <select id="expPreset" style="width:100%; height:40px; box-sizing:border-box;">
+                <option value="all">Semua bulan</option>
+                <option value="0">Januari</option>
+                <option value="1">Februari</option>
+                <option value="2">Maret</option>
+                <option value="3">April</option>
+                <option value="4">Mei</option>
+                <option value="5">Juni</option>
+                <option value="6">Juli</option>
+                <option value="7">Agustus</option>
+                <option value="8">September</option>
+                <option value="9">Oktober</option>
+                <option value="10">November</option>
+                <option value="11">Desember</option>
+                <option value="custom">Interval sendiri…</option>
               </select>
             </div>
-            <div class="field">
-              <label for="expFrom">Dari tanggal</label>
-              <input type="date" id="expFrom" />
+            <div class="field" style="margin:0;">
+              <label for="expFrom" style="display:block; margin-bottom:6px;">Dari tanggal:</label>
+              <input type="date" id="expFrom" style="width:100%; height:40px; box-sizing:border-box;" />
             </div>
-            <div class="field">
-              <label for="expTo">Sampai tanggal</label>
-              <input type="date" id="expTo" />
+            <div class="field" style="margin:0;">
+              <label for="expTo" style="display:block; margin-bottom:6px;">Sampai tanggal:</label>
+              <input type="date" id="expTo" style="width:100%; height:40px; box-sizing:border-box;" />
             </div>
           </div>
 
