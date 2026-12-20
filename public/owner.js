@@ -2,7 +2,66 @@
    OIKOS – Dashboard Pemilik (owner.js)
    ===================================================================== */
 const MAX_LANTAI = 20, MAX_PER_LANTAI = 45, MAX_ROOMS = 100;
-const own = { list: [], kosId: null, d: null, tab: "kamar", lantai: 1, jmlLantai: 1, gridPerLantai: {}, peminat: [], selected: null, sub: null, pesan: [], editProp: null, props: [] };
+const own = {
+  list: [], kosId: null, d: null, tab: "kamar", lantai: 1, jmlLantai: 1, gridPerLantai: {},
+  peminat: [], selected: null, sub: null, pesan: [], editProp: null, props: [],
+  filter: {
+    peminat: { tahun: "all", bulan: "all" },
+    tagihan: { tahun: "all", bulan: "all" },
+    langganan: { tahun: "all", bulan: "all" },
+  },
+};
+
+const BULAN_OPT = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+
+function getTahunBulan(dateVal) {
+  if (!dateVal) return null;
+  const d = new Date(dateVal);
+  if (isNaN(d)) return null;
+  return { tahun: String(d.getFullYear()), bulan: String(d.getMonth()) };
+}
+
+function filterByTahunBulan(list, getDateFn, key) {
+  const f = own.filter[key];
+  return list.filter((item) => {
+    const tb = getTahunBulan(getDateFn(item));
+    if (f.tahun !== "all" && (!tb || tb.tahun !== f.tahun)) return false;
+    if (f.bulan !== "all" && (!tb || tb.bulan !== f.bulan)) return false;
+    return true;
+  });
+}
+
+function renderFilterBar(key, list, getDateFn) {
+  const f = own.filter[key];
+  const years = [...new Set(list.map((i) => getTahunBulan(getDateFn(i))?.tahun).filter(Boolean))].sort((a, b) => b - a);
+  return `
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;">
+      <div class="field" style="margin:0;min-width:130px;">
+        <label style="display:block;font-size:12px;margin-bottom:4px;">Tahun</label>
+        <select data-filter-key="${key}" data-filter-type="tahun" style="width:100%;height:38px;box-sizing:border-box;">
+          <option value="all">Semua tahun</option>
+          ${years.map((y) => `<option value="${y}" ${f.tahun === y ? "selected" : ""}>${y}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field" style="margin:0;min-width:150px;">
+        <label style="display:block;font-size:12px;margin-bottom:4px;">Bulan</label>
+        <select data-filter-key="${key}" data-filter-type="bulan" style="width:100%;height:38px;box-sizing:border-box;">
+          <option value="all">Semua bulan</option>
+          ${BULAN_OPT.map((b, i) => `<option value="${i}" ${f.bulan === String(i) ? "selected" : ""}>${b}</option>`).join("")}
+        </select>
+      </div>
+    </div>`;
+}
+
+document.addEventListener("change", (e) => {
+  const el = e.target.closest("[data-filter-key]");
+  if (!el) return;
+  const key = el.dataset.filterKey;
+  own.filter[key][el.dataset.filterType] = el.value;
+  if (key === "peminat") renderOwnerPeminat();
+  if (key === "tagihan") renderOwnerTagihan();
+  if (key === "langganan") renderLangganan();
+});
 const FAS_KAMAR = ["Kamar mandi dalam", "Kamar mandi luar", "Kipas angin", "AC", "Meja", "Kasur", "Spring bed", "Bantal", "Guling", "Kursi", "Lemari"];
 const DETAIL_KM = ["Shower", "Bak mandi", "Gayung", "Selang", "Closet duduk", "Closet jongkok", "Water heater"];
 const FAS_UMUM = ["Wi-Fi", "Dapur umum", "Jemuran umum", "Kulkas bersama", "Parkir Mobil", "Parkir Motor", "Gazebo", "Mushola", "CCTV", "Ruang tamu", "Laundry"];
@@ -317,9 +376,12 @@ async function fetchPeminat() {
 async function renderOwnerPeminat() {
   await fetchPeminat();
   const wa = (n) => "https://wa.me/" + String(n).replace(/\D/g, "").replace(/^0/, "62");
-  $("#ownerPeminat").innerHTML = own.peminat.length
+  const filtered = filterByTahunBulan(own.peminat, (p) => p.created_at, "peminat");
+  const bar = renderFilterBar("peminat", own.peminat, (p) => p.created_at);
+
+  $("#ownerPeminat").innerHTML = bar + (filtered.length
     ? '<table class="table"><thead><tr><th>Nama</th><th>No. WhatsApp</th><th>Tipe kamar</th><th>Tanggal pengajuan</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
-      own.peminat.map((p) => {
+      filtered.map((p) => {
         let aksi = "";
         if (p.status === "MENUNGGU_ACC") {
           const opts = p.kamar_tersedia.map((k) => `<option value="${k.id}">Lt ${k.lantai} · No. ${k.no}</option>`).join("");
@@ -330,7 +392,7 @@ async function renderOwnerPeminat() {
         }
         return `<tr><td>${esc(p.nama_pencari)}</td><td><a href="${wa(p.wa_pencari)}" target="_blank" rel="noopener">${esc(p.wa_pencari)}</a></td><td>${esc(p.nama_tipe)}</td><td>${fmtDateTime(p.created_at)}</td><td class="wrap">${esc(p.keterangan || "-")}</td><td>${pill(p.status)}</td><td>${aksi}</td></tr>`;
       }).join("") + "</tbody></table>"
-    : '<p class="muted">Belum ada peminat untuk kos ini.</p>';
+    : '<p class="muted">Tidak ada peminat pada tahun/bulan yang dipilih.</p>');
 }
 ACTIONS["peminat-acc"] = async (el) => {
   const sel = $(`[data-kamar-for="${el.dataset.id}"]`);
@@ -354,9 +416,13 @@ async function renderOwnerTagihan() {
   el.innerHTML = '<div class="loading">Memuat…</div>';
   let rows;
   try { rows = await api("/owner/tagihan?kos_id=" + own.kosId); } catch (e) { el.innerHTML = `<div class="preview-error">${esc(e.message)}</div>`; return; }
-  el.innerHTML = rows.length
+
+  const filtered = filterByTahunBulan(rows, (t) => t.periode, "tagihan");
+  const bar = renderFilterBar("tagihan", rows, (t) => t.periode);
+
+  el.innerHTML = bar + (filtered.length
     ? '<table class="table"><thead><tr><th>Periode</th><th>Lt/Kamar</th><th>Penghuni</th><th>Listrik</th><th class="r">kWh awal</th><th class="r">kWh akhir</th><th class="r">Sewa</th><th class="r">Biaya listrik</th><th class="r">Tambahan</th><th class="r">Total</th><th>Jatuh tempo</th><th>Status</th><th></th></tr></thead><tbody>' +
-      rows.map((t) => {
+      filtered.map((t) => {
         const pasca = t.jenis_listrik === "PASCABAYAR";
         const num = (f, v) => `<input class="cell-input" type="number" min="0" step="${f.startsWith("kwh") ? "0.1" : "1000"}" data-tf="${f}" value="${v ?? ""}" />`;
         return `<tr data-tid="${t.id_tagihan}"><td>${fmtMonth(t.periode)}</td><td>${t.lantai} / ${t.no_kamar}</td><td>${esc(t.nama_penghuni || "-")}</td>` +
@@ -366,7 +432,7 @@ async function renderOwnerTagihan() {
           `<td class="r">${num("biaya_tambahan", t.biaya_tambahan)}</td><td class="r"><b>${rupiah(t.total_tagihan)}</b></td><td>${fmtDate(t.jatuh_tempo)}</td><td>${pill(t.status_pembayaran)}</td>` +
           `<td><div class="owner-table-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="tagihan-simpan" data-id="${t.id_tagihan}">Simpan</button><button type="button" class="btn btn-ghost btn-sm" data-act="tagihan-status" data-id="${t.id_tagihan}" data-st="${t.status_pembayaran === "LUNAS" ? "BELUM_LUNAS" : "LUNAS"}">${t.status_pembayaran === "LUNAS" ? "Tandai belum lunas" : "Tandai lunas"}</button></div></td></tr>`;
       }).join("") + "</tbody></table>"
-    : '<p class="muted">Belum ada tagihan. Klik “Buat tagihan bulan ini”.</p>';
+    : '<p class="muted">Tidak ada tagihan pada tahun/bulan yang dipilih.</p>');
 }
 ACTIONS["tagihan-simpan"] = async (el) => {
   const row = el.closest("tr");
@@ -644,14 +710,19 @@ async function renderLangganan() {
     NONAKTIF: "<b>Langganan nonaktif</b> — masa aktif habis, kos Anda tidak tampil di pencarian. Bayar untuk mengaktifkan kembali.",
   }[s.status];
   const btn = { TRIAL: "Bayar / perpanjang sekarang", AKTIF: `Perpanjang ${s.durasi_hari} hari`, NONAKTIF: "Bayar & aktifkan kembali" }[s.status];
+
+  const riwayat = s.riwayat || [];
+  const filtered = filterByTahunBulan(riwayat, (r) => r.created_at, "langganan");
+  const bar = renderFilterBar("langganan", riwayat, (r) => r.created_at);
+
   el.innerHTML = '<div class="stack"><div class="card-panel"><div class="section-head"><div><h3>Langganan Oikos</h3>' +
     `<p class="muted">Pemilik baru gratis 30 hari pertama, selanjutnya ${rupiah(s.harga)} / ${s.durasi_hari} hari via QRIS dinamis (Midtrans Sandbox). Admin & penyewa tidak dikenai biaya.</p></div>${pill(s.status)}</div>` +
     `<p>${info}</p><div class="actions"><button type="button" class="btn btn-primary" data-act="bayar-qris">${btn}</button></div></div>` +
-    '<div class="card-panel"><h3>Riwayat pembayaran</h3><div class="table-wrap">' +
-    (s.riwayat.length ? '<table class="table"><thead><tr><th>ID transaksi</th><th class="r">Nominal</th><th>Status</th><th>Dibuat</th><th>Dibayar</th><th></th></tr></thead><tbody>' +
-      s.riwayat.map((r) => `<tr><td>${esc(r.order_id)}</td><td class="r">${rupiah(r.gross_amount)}</td><td>${pill(r.status)}</td><td>${fmtDateTime(r.created_at)}</td><td>${fmtDateTime(r.paid_at)}</td>` +
+    `<div class="card-panel"><h3>Riwayat pembayaran</h3>${bar}<div class="table-wrap">` +
+    (filtered.length ? '<table class="table"><thead><tr><th>ID transaksi</th><th class="r">Nominal</th><th>Status</th><th>Dibuat</th><th>Dibayar</th><th></th></tr></thead><tbody>' +
+      filtered.map((r) => `<tr><td>${esc(r.order_id)}</td><td class="r">${rupiah(r.gross_amount)}</td><td>${pill(r.status)}</td><td>${fmtDateTime(r.created_at)}</td><td>${fmtDateTime(r.paid_at)}</td>` +
         `<td>${r.status === "PENDING" && r.qris_url ? '<button type="button" class="btn btn-ghost btn-sm" data-act="bayar-qris">Lihat QR</button>' : ""}</td></tr>`).join("") + "</tbody></table>"
-      : '<p class="muted">Belum ada transaksi.</p>') + "</div></div></div>";
+      : '<p class="muted">Tidak ada transaksi pada tahun/bulan yang dipilih.</p>') + "</div></div></div>";
 }
 ACTIONS["bayar-qris"] = () => bayarQris();
 
