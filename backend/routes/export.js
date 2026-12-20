@@ -51,26 +51,83 @@ function toNumber(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-// Urutkan prioritas: 1. Kamar penuh/terisi, 2. Paling lama dihuni, 3. Tipe paling mahal
+// Ambil statistik sewa per kamar dari tabel kontrak (berapa kali disewa & rentang tanggal)
+async function getKamarStats(kosId, range = {}) {
+  const params = [kosId];
+  let dateFilter = "";
+  if (range.from) {
+    params.push(range.from.toISOString().slice(0, 10));
+    dateFilter += ` AND kt.tanggal_selesai >= $${params.length}`;
+  }
+  if (range.to) {
+    params.push(range.to.toISOString().slice(0, 10));
+    dateFilter += ` AND kt.tanggal_mulai <= $${params.length}`;
+  }
+
+  const sql = `
+    SELECT
+      k.no_kamar,
+      k.lantai,
+      COUNT(kt.id)::int AS jumlah_disewa,
+      MIN(kt.tanggal_mulai) AS sewa_pertama,
+      MAX(kt.tanggal_selesai) AS sewa_terakhir,
+      STRING_AGG(
+        TO_CHAR(kt.tanggal_mulai, 'YYYY-MM-DD') || ' s/d ' || TO_CHAR(kt.tanggal_selesai, 'YYYY-MM-DD'),
+        ', ' ORDER BY kt.tanggal_mulai ASC
+      ) AS riwayat_sewa
+    FROM kamar k
+    LEFT JOIN kontrak kt ON kt.kamar_id = k.id ${dateFilter}
+    WHERE k.kos_id = $1
+    GROUP BY k.no_kamar, k.lantai
+  `;
+
+  try {
+    const r = await pool.query(sql, params);
+    const map = {};
+    for (const row of r.rows) {
+      map[`${row.lantai}-${row.no_kamar}`] = row;
+    }
+    return map;
+  } catch (err) {
+    // Jika nama kolom di tabel kontrak berbeda, tetap lanjut tanpa error
+    console.warn("Gagal mengambil riwayat sewa kamar:", err.message);
+    return {};
+  }
+}
+
+// Urutkan prioritas:
+// 1. Kamar yang terisi
+// 2. Kamar dengan tipe paling mahal
+// 3. Kamar yang paling lama aktif
 function sortRowsByPriority(rows, view) {
   return [...rows].sort((a, b) => {
     if (view === "v_export_kamar") {
-      const aPenuh = toNumber(a.jumlah_penghuni) >= toNumber(a.kapasitas_maks) && toNumber(a.kapasitas_maks) > 0 ? 1 : 0;
-      const bPenuh = toNumber(b.jumlah_penghuni) >= toNumber(b.kapasitas_maks) && toNumber(b.kapasitas_maks) > 0 ? 1 : 0;
-      if (bPenuh !== aPenuh) return bPenuh - aPenuh;
-
+      // 1. Kamar yang terisi duluan (terbanyak di atas)
       const aIsi = toNumber(a.jumlah_penghuni);
       const bIsi = toNumber(b.jumlah_penghuni);
+      const aTerisi = aIsi > 0 ? 1 : 0;
+      const bTerisi = bIsi > 0 ? 1 : 0;
+      if (bTerisi !== aTerisi) return bTerisi - aTerisi;
       if (bIsi !== aIsi) return bIsi - aIsi;
 
-      return toNumber(b.harga_sewa_bulanan) - toNumber(a.harga_sewa_bulanan);
+      // 2. Tipe paling mahal duluan
+      const hargaDiff = toNumber(b.harga_sewa_bulanan) - toNumber(a.harga_sewa_bulanan);
+      if (hargaDiff !== 0) return hargaDiff;
+
+      // 3. Paling lama aktif (tanggal sewa paling awal / riwayat paling lama)
+      const aAktif = a.sewa_pertama ? new Date(a.sewa_pertama).getTime() : Infinity;
+      const bAktif = b.sewa_pertama ? new Date(b.sewa_pertama).getTime() : Infinity;
+      return aAktif - bAktif;
     }
 
     if (view === "v_export_penghuni") {
+      // 1. Harga sewa paling mahal duluan
+      const hargaDiff = toNumber(b.harga_sewa_bulanan) - toNumber(a.harga_sewa_bulanan);
+      if (hargaDiff !== 0) return hargaDiff;
+      // 2. Paling lama aktif (tanggal mulai paling awal)
       const aTgl = a.tanggal_mulai ? new Date(a.tanggal_mulai).getTime() : Infinity;
       const bTgl = b.tanggal_mulai ? new Date(b.tanggal_mulai).getTime() : Infinity;
-      if (aTgl !== bTgl) return aTgl - bTgl;
-      return toNumber(b.harga_sewa_bulanan) - toNumber(a.harga_sewa_bulanan);
+      return aTgl - bTgl;
     }
 
     return 0;
@@ -81,6 +138,20 @@ function sortRowsByPriority(rows, view) {
 async function fetchView(view, kosId, range = {}) {
   const result = await pool.query(`SELECT * FROM ${view} WHERE kos_id = $1`, [kosId]);
   let rows = result.rows.map(({ pemilik_id, kos_id, ...rest }) => rest);
+
+  // Tambahkan keterangan berapa kali disewa & rentang tanggal pada Data Kamar
+  if (view === "v_export_kamar") {
+    const stats = await getKamarStats(kosId, range);
+    rows = rows.map((row) => {
+      const s = stats[`${row.lantai}-${row.no_kamar}`];
+      return {
+        ...row,
+        jumlah_disewa: s ? s.jumlah_disewa : 0,
+        riwayat_sewa: s && s.riwayat_sewa ? s.riwayat_sewa : "-",
+        sewa_pertama: s ? s.sewa_pertama : null,
+      };
+    });
+  }
 
   if (range.from || range.to) {
     rows = rows.filter((row) => {
@@ -94,7 +165,11 @@ async function fetchView(view, kosId, range = {}) {
     });
   }
 
-  return sortRowsByPriority(rows, view);
+  const sorted = sortRowsByPriority(rows, view);
+  // Hapus kolom bantu internal `sewa_pertama` agar tabel & Excel tetap rapi
+  return view === "v_export_kamar"
+    ? sorted.map(({ sewa_pertama, ...rest }) => rest)
+    : sorted;
 }
 
 router.get("/preview/:sheet", wrap(async (req, res) => {
