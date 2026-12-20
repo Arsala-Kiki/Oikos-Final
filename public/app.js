@@ -333,11 +333,16 @@ function roomChips(r) {
 function roomCard(r) {
   const { kos: k, tipe: t } = r;
   const full = t.sisa_kamar < 1;
+  const jmlSewa = Number(t.jumlah_disewa || 0);
   const img = r.foto ? `<img src="${esc(r.foto)}" alt="Foto kamar ${esc(t.nama)} di ${esc(k.nama)}" loading="lazy" />` : esc(k.icon);
+  const badgeRekom = t.is_rekomendasi
+    ? `<span class="pill" style="background:#fef3c7;color:#92400e;font-weight:600;font-size:11px;margin-left:6px;">⭐ Rekomendasi · ${jmlSewa}x disewa</span>`
+    : (jmlSewa > 0 ? `<span class="pill pill-gray" style="font-size:11px;margin-left:6px;">${jmlSewa}x disewa</span>` : "");
+
   return '<article class="card">' +
     `<div class="card-img has-photo" aria-hidden="${r.foto ? "false" : "true"}">${img}<span class="badge-corner ${full ? "full" : ""}">${full ? "Penuh" : "Sisa " + t.sisa_kamar + " kamar"}</span></div>` +
     '<div class="card-body">' +
-    `<h4>${esc(t.nama)} <span class="muted" style="font-weight:500">· ${esc(k.nama)}</span></h4>` +
+    `<h4>${esc(t.nama)} <span class="muted" style="font-weight:500">· ${esc(k.nama)}</span>${badgeRekom}</h4>` +
     `<div class="card-price">${rupiah(t.harga)}<span class="muted" style="font-weight:500"> / bln</span></div>` +
     `<div class="card-meta">${esc(k.kota || k.lokasi)}${k.provinsi ? ", " + esc(k.provinsi) : ""} · ${esc(k.jenis)} · maks. ${t.kapasitas} orang</div>` +
     `<div class="chips">${roomChips(r)}</div>` +
@@ -419,7 +424,14 @@ function roomMatches(r) {
 }
 
 function applyFilters() {
-  const res = (state.rooms || []).filter(roomMatches);
+  const res = (state.rooms || [])
+    .filter(roomMatches)
+    .sort((a, b) => {
+      const ra = a.tipe.is_rekomendasi ? 1 : 0;
+      const rb = b.tipe.is_rekomendasi ? 1 : 0;
+      if (rb !== ra) return rb - ra;
+      return Number(b.tipe.jumlah_disewa || 0) - Number(a.tipe.jumlah_disewa || 0);
+    });
   $("#resultCount").textContent = res.length + " kamar ditemukan";
   renderRoomCards($("#finderResults"), res);
 }
